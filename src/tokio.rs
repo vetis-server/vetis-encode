@@ -26,21 +26,17 @@ impl EncodeHook {
     ///
     /// * `EncodeHook` - The encode hook
     pub fn new(config: HookConfig) -> EncodeHook {
-        EncodeHook { matcher: None, config: config }
+        EncodeHook { matcher: None, config }
     }
 }
 
 impl Hook for EncodeHook {
-    fn setup<'a>(&'a mut self) -> VetisFutureResult<'a, ()> {
+    fn init<'a>(&'a mut self) -> VetisFutureResult<'a, ()> {
         Box::pin(async move {
-            let matcher = if let Some(matcher_config) = self
+            let matcher = self
                 .config
                 .matcher()
-            {
-                Some(matcher_config.boxed_matcher())
-            } else {
-                None
-            };
+                .map(|matcher_config| matcher_config.boxed_matcher());
             self.matcher = matcher;
             Ok(())
         })

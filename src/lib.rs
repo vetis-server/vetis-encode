@@ -57,22 +57,17 @@ impl HookConfigBuilder {
             .target
             .is_empty()
         {
-            return Err(VetisError::Config(ConfigError::Hook(
+            return Err(VetisError::config(ConfigError::Hook(
                 "Target cannot be empty".to_compact_string(),
             )));
         }
 
-        Ok(HookConfig {
-            matcher: self
-                .matcher
-                .map_or(None, |val| Some(val)),
-            target: self.target,
-        })
+        Ok(HookConfig { matcher: self.matcher, target: self.target })
     }
 }
 
 /// Configuration for a proxy path.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct HookConfig {
     matcher: Option<Box<dyn MatcherConfig>>,
     target: String,
@@ -80,16 +75,17 @@ pub struct HookConfig {
 
 #[typetag::serde(name = "encode")]
 impl vetis::hook::HookConfig for HookConfig {
-    fn matcher(&self) -> Option<&Box<dyn MatcherConfig>> {
+    fn matcher(&self) -> Option<&dyn MatcherConfig> {
         self.matcher
             .as_ref()
+            .map(|m| m.as_ref())
     }
 
     fn boxed_clone(&self) -> Box<dyn vetis::hook::HookConfig> {
         Box::new(self.clone())
     }
 
-    fn boxed_hook<'a>(&'a self) -> Box<dyn VetisHook> {
+    fn boxed_hook(&self) -> Box<dyn VetisHook> {
         Box::new(EncodeHook::new(self.clone()))
     }
 }
