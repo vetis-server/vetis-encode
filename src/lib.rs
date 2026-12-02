@@ -108,4 +108,13 @@ impl HookConfig {
     pub fn target(&self) -> &str {
         &self.target
     }
+
+    /// Returns the target of the proxy path.
+    ///
+    /// # Returns
+    ///
+    /// * `&str` - The target of the proxy path.
+    pub fn target_mut(&mut self) -> &mut str {
+        &mut self.target
+    }
 }

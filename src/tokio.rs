@@ -28,6 +28,16 @@ impl EncodeHook {
     pub fn new(config: HookConfig) -> EncodeHook {
         EncodeHook { matcher: None, config }
     }
+
+    /// Return reference to the hook configuration
+    pub fn config(&self) -> &HookConfig {
+        &self.config
+    }
+
+    /// Return mutable reference to the hook configuration
+    pub fn config_mut(&mut self) -> &mut HookConfig {
+        &mut self.config
+    }
 }
 
 impl Hook for EncodeHook {
