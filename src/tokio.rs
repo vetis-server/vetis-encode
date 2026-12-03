@@ -2,7 +2,10 @@ use crate::{CompressionLevel, HookConfig};
 use async_compression::tokio::bufread::{BrotliEncoder, DeflateEncoder, GzipEncoder, ZstdEncoder};
 use cel::Context;
 use futures_util::TryStreamExt as _;
-use http::header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING};
+use http::{
+    HeaderValue,
+    header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING, TRANSFER_ENCODING},
+};
 use http_body::Frame;
 use http_body_util::{BodyDataStream, BodyExt as _};
 use hyper_body_utils::HttpBody;
@@ -175,6 +178,10 @@ impl Hook for EncodeHook {
 
                 let response_builder = Response::builder()
                     .headers(parts.headers)
+                    .header(
+                        TRANSFER_ENCODING,
+                        HeaderValue::from_str(encoding).expect("Invalid header value"),
+                    )
                     .version(parts.version)
                     .status(parts.status);
 
