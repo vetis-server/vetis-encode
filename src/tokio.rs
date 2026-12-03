@@ -1,10 +1,19 @@
-use crate::HookConfig;
+use crate::{CompressionLevel, HookConfig};
+use async_compression::tokio::bufread::{BrotliEncoder, DeflateEncoder, GzipEncoder, ZstdEncoder};
 use cel::Context;
+use futures_util::TryStreamExt as _;
+use http::header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING};
+use http_body::Frame;
+use http_body_util::{BodyDataStream, BodyExt as _};
+use hyper_body_utils::HttpBody;
+use tokio_util::{bytes::Bytes, io::StreamReader};
 use vetis::{
     Request, Response, VetisFutureResult,
+    errors::VetisError,
     hook::{Hook, HookConfig as _, HookPhase},
     matcher::Matcher,
 };
+use vetis_tokio::io::ReaderStream;
 
 /// Encode path
 pub struct EncodeHook {
@@ -68,9 +77,200 @@ impl Hook for EncodeHook {
     fn handle<'a>(
         &'a self,
         request: Request,
-        _response: Option<Response>,
+        response: Option<Response>,
     ) -> VetisFutureResult<'a, (Request, Option<Response>)> {
-        let future = async move { Ok((request, Some(Response::builder().empty()))) };
+        let future = async move {
+            if let Some(actual_response) = &response {
+                if let Some(content_length) = actual_response
+                    .as_ref()
+                    .headers
+                    .get(http::header::CONTENT_LENGTH)
+                {
+                    if let Ok(content_length) = content_length.to_str() {
+                        if let Ok(content_length) = content_length.parse::<usize>() {
+                            if content_length
+                                < self
+                                    .config
+                                    .minimum_size()
+                            {
+                                return Ok((request, response));
+                            }
+                        }
+                    }
+                }
+            }
+
+            let content_encoding = request
+                .headers()
+                .get(CONTENT_ENCODING)
+                .map(|v| {
+                    v.to_str()
+                        .unwrap_or_default()
+                });
+
+            let cache_control = request
+                .headers()
+                .get(CACHE_CONTROL)
+                .map(|v| {
+                    v.to_str()
+                        .unwrap_or_default()
+                });
+
+            if let Some(_) = content_encoding
+                && let Some(cache_control) = cache_control
+                && cache_control.contains("no-transform")
+            {
+                return Ok((request, response));
+            }
+
+            if !request
+                .headers()
+                .contains_key(ACCEPT_ENCODING)
+            {
+                return Ok((request, response));
+            }
+
+            let accept_encoding = request
+                .headers()
+                .get(ACCEPT_ENCODING)
+                .map(|v| {
+                    v.to_str()
+                        .unwrap_or_default()
+                });
+
+            let accept_encoding = accept_encoding
+                .map(|v| v.to_lowercase())
+                .unwrap();
+
+            if accept_encoding.contains("identity") {
+                return Ok((request, response));
+            }
+
+            let encoding_with_level = self
+                .config
+                .formats()
+                .iter()
+                .find(|format| {
+                    format
+                        .format()
+                        .as_str()
+                        == accept_encoding
+                });
+
+            if let Some(encoding_with_level) = encoding_with_level
+                && let Some(response) = response
+            {
+                let encoding = encoding_with_level
+                    .format()
+                    .as_str();
+                let level = encoding_with_level
+                    .level()
+                    .unwrap_or(&crate::CompressionLevel::Default);
+
+                let inner_response = response.into_inner();
+                let (parts, body) = inner_response.into_parts();
+
+                let data_stream = body.into_data_stream();
+                let stream_reader = StreamReader::new(data_stream);
+
+                let response_builder = Response::builder()
+                    .headers(parts.headers)
+                    .version(parts.version)
+                    .status(parts.status);
+
+                let new_response = match encoding {
+                    "gzip" => {
+                        let reader_stream = encode_gzip(stream_reader, level);
+                        Ok(response_builder
+                            .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
+                    }
+                    "deflate" => {
+                        let reader_stream = encode_deflate(stream_reader, level);
+                        Ok(response_builder
+                            .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
+                    }
+                    "br" => {
+                        let reader_stream = encode_brotli(stream_reader, level);
+                        Ok(response_builder
+                            .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
+                    }
+                    "zstd" => {
+                        let reader_stream = encode_zstd(stream_reader, level);
+                        Ok(response_builder
+                            .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
+                    }
+                    _ => Err(VetisError::hook("Invalid encoding")),
+                }?;
+
+                Ok((request, Some(new_response)))
+            } else {
+                Ok((request, Some(Response::builder().empty())))
+            }
+        };
         Box::pin(future)
     }
+}
+
+fn encode_gzip(
+    stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
+    level: &CompressionLevel,
+) -> ReaderStream<GzipEncoder<StreamReader<BodyDataStream<HttpBody>, Bytes>>> {
+    let encoder = match level {
+        CompressionLevel::Default => GzipEncoder::new(stream_reader),
+        CompressionLevel::Fastest => {
+            GzipEncoder::with_quality(stream_reader, async_compression::Level::Fastest)
+        }
+        CompressionLevel::Best => {
+            GzipEncoder::with_quality(stream_reader, async_compression::Level::Best)
+        }
+    };
+    ReaderStream::new(encoder)
+}
+
+fn encode_deflate(
+    stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
+    level: &CompressionLevel,
+) -> ReaderStream<DeflateEncoder<StreamReader<BodyDataStream<HttpBody>, Bytes>>> {
+    let encoder = match level {
+        CompressionLevel::Default => DeflateEncoder::new(stream_reader),
+        CompressionLevel::Fastest => {
+            DeflateEncoder::with_quality(stream_reader, async_compression::Level::Fastest)
+        }
+        CompressionLevel::Best => {
+            DeflateEncoder::with_quality(stream_reader, async_compression::Level::Best)
+        }
+    };
+    ReaderStream::new(encoder)
+}
+
+fn encode_brotli(
+    stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
+    level: &CompressionLevel,
+) -> ReaderStream<BrotliEncoder<StreamReader<BodyDataStream<HttpBody>, Bytes>>> {
+    let encoder = match level {
+        CompressionLevel::Default => BrotliEncoder::new(stream_reader),
+        CompressionLevel::Fastest => {
+            BrotliEncoder::with_quality(stream_reader, async_compression::Level::Fastest)
+        }
+        CompressionLevel::Best => {
+            BrotliEncoder::with_quality(stream_reader, async_compression::Level::Best)
+        }
+    };
+    ReaderStream::new(encoder)
+}
+
+fn encode_zstd(
+    stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
+    level: &CompressionLevel,
+) -> ReaderStream<ZstdEncoder<StreamReader<BodyDataStream<HttpBody>, Bytes>>> {
+    let encoder = match level {
+        CompressionLevel::Default => ZstdEncoder::new(stream_reader),
+        CompressionLevel::Fastest => {
+            ZstdEncoder::with_quality(stream_reader, async_compression::Level::Fastest)
+        }
+        CompressionLevel::Best => {
+            ZstdEncoder::with_quality(stream_reader, async_compression::Level::Best)
+        }
+    };
+    ReaderStream::new(encoder)
 }

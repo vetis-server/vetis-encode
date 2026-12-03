@@ -16,29 +16,48 @@ rust-version = "1.86.0"
 ignored = ["compact_str", "serde", "typetag"]
 
 [features]
-default = ["runtime-tokio"]
+default = ["runtime-tokio", "zstd", "brotli", "gzip", "deflate"]
 runtime-tokio = [
   "deboa-tokio/rust-tls",
   "deboa-tokio/default-rustls-provider",
   "deboa-tokio/default-rustls-verifier",
   "vetis-tokio/rust-tls",
+  "async-compression/tokio",
+  "tokio-util/io"
 ]
 
+zstd = ["async-compression/zstd"]
+brotli = ["async-compression/brotli"]
+gzip = ["async-compression/gzip"]
+deflate = ["async-compression/deflate"]
+bzip2 = ["async-compression/bzip2"]
+xz = ["async-compression/xz"]
+lzma = ["async-compression/lzma"]
+zlib = ["async-compression/zlib"]
+
 [dependencies]
+async-compression = { version = "0.4.54", optional = true, default-features = false }
 cel = "0.16.0"
 compact_str = "0.10.0"
+futures-util = { version = "0.3.32" }
+http = "1.6.0"
+http-body = "1.1.0"
+http-body-util = "0.1.5"
+hyper-body-utils = { version = "0.1.20", default-features = false }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
+tokio-util = { version = "0.7.20" }
 typetag = "0.2.21"
 vetis = { path = "../vetis/vetis" }
+vetis-tokio = { path = "../vetis-tokio", optional = true }
 
 [dev-dependencies]
 caramelo = "0.1.5"
 deboa = { version = "0.1.5" }
 deboa-tokio = { version = "0.1.4", default-features = false, features = [
-    "http2",
-    "rust-tls",
-    "default-rustls-provider",
-    "default-rustls-verifier",
+  "http2",
+  "rust-tls",
+  "default-rustls-provider",
+  "default-rustls-verifier",
 ] }
 deboa-ws = { version = "0.1.0" }
 serde_yaml_ng = "0.10.0"
