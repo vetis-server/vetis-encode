@@ -14,7 +14,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-vetis-encode = "0.1.0"
+vetis-encode = { version = "0.1.0", features = "gzip" }
 ```
 
 ## Configuration
@@ -22,9 +22,7 @@ vetis-encode = "0.1.0"
 Below you can find instruction on how to configure many auth options availble
 on vetis.
 
-### stdout
-
-#### Using API
+### Using API
 
 ```rust,ignore
 use vetis_encode::HookConfig as EncodeHookConfig;
@@ -33,7 +31,7 @@ let config = EncodeHookConfig::builder()
     .build()?;
 ```
 
-#### vetis.yaml
+### vetis.yaml
 
 ```yaml
 - name: "encode"
@@ -41,17 +39,27 @@ let config = EncodeHookConfig::builder()
     type: "path"
     paths:
       - "/protected*"
+  formats:
+    - format: "gzip"
+      level: "best"
+  minimum_size: 1024
 ```
 
 #### Configuration Options
 
 - **matcher**: If set, this hook will be only called if request meet the criteria defined by him, otherwise, all requests will call this hook (optional)
+- **formats**: Allow provide a list of encoding formats and their compression levels, currently gzip, brotli, deflated and zstd are supported
+- **minimum_size**: A minimum content size to be compressed, specified in bytes
 
 ### Runtime Features
 
 Choose the appropriate runtime feature for your project:
 
 - `runtime-tokio` (default): Use with Tokio runtime
+- `gzip`: Enable gzip compression support
+- `brotli`: Enable brotli compression support
+- `deflate`: Enable deflate compression support
+- `zstd`: Enable zstd compression support
 
 ## License
 
