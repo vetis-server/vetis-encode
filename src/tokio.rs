@@ -1,10 +1,19 @@
-use crate::{CompressionLevel, HookConfig};
-use async_compression::tokio::bufread::{BrotliEncoder, DeflateEncoder, GzipEncoder, ZstdEncoder};
+use std::str::FromStr;
+
+use crate::{CompressionLevel, EncodeHookConfig, EncodingFormat};
+#[cfg(feature = "brotli")]
+use async_compression::tokio::bufread::BrotliEncoder;
+#[cfg(feature = "deflate")]
+use async_compression::tokio::bufread::DeflateEncoder;
+#[cfg(feature = "gzip")]
+use async_compression::tokio::bufread::GzipEncoder;
+#[cfg(feature = "zstd")]
+use async_compression::tokio::bufread::ZstdEncoder;
 use cel::Context;
 use futures_util::TryStreamExt as _;
 use http::{
     HeaderValue,
-    header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING, TRANSFER_ENCODING},
+    header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_ENCODING},
 };
 use http_body::Frame;
 use http_body_util::{BodyDataStream, BodyExt as _};
@@ -21,7 +30,7 @@ use vetis_tokio::io::ReaderStream;
 /// Encode path
 pub struct EncodeHook {
     matcher: Option<Box<dyn Matcher>>,
-    config: HookConfig,
+    config: EncodeHookConfig,
 }
 
 unsafe impl Send for EncodeHook {}
@@ -37,17 +46,17 @@ impl EncodeHook {
     /// # Returns
     ///
     /// * `EncodeHook` - The encode hook
-    pub fn new(config: HookConfig) -> EncodeHook {
+    pub fn new(config: EncodeHookConfig) -> EncodeHook {
         EncodeHook { matcher: None, config }
     }
 
     /// Return reference to the hook configuration
-    pub fn config(&self) -> &HookConfig {
+    pub fn config(&self) -> &EncodeHookConfig {
         &self.config
     }
 
     /// Return mutable reference to the hook configuration
-    pub fn config_mut(&mut self) -> &mut HookConfig {
+    pub fn config_mut(&mut self) -> &mut EncodeHookConfig {
         &mut self.config
     }
 }
@@ -149,23 +158,19 @@ impl Hook for EncodeHook {
                 return Ok((request, response));
             }
 
+            let Ok(accept_encoding) = EncodingFormat::from_str(&accept_encoding) else {
+                return Err(VetisError::hook("Invalid encoding!"));
+            };
+
             let encoding_with_level = self
                 .config
                 .formats()
                 .iter()
-                .find(|format| {
-                    format
-                        .format()
-                        .as_str()
-                        == accept_encoding
-                });
-
+                .find(|format| *format.format() == accept_encoding);
             if let Some(encoding_with_level) = encoding_with_level
                 && let Some(response) = response
             {
-                let encoding = encoding_with_level
-                    .format()
-                    .as_str();
+                let encoding = encoding_with_level.format();
                 let level = encoding_with_level
                     .level()
                     .unwrap_or(&crate::CompressionLevel::Default);
@@ -179,45 +184,51 @@ impl Hook for EncodeHook {
                 let response_builder = Response::builder()
                     .headers(parts.headers)
                     .header(
-                        TRANSFER_ENCODING,
-                        HeaderValue::from_str(encoding).expect("Invalid header value"),
+                        CONTENT_ENCODING,
+                        HeaderValue::from_str(&encoding.to_string()).expect("Invalid header value"),
                     )
                     .version(parts.version)
                     .status(parts.status);
 
                 let new_response = match encoding {
-                    "gzip" => {
+                    #[cfg(feature = "gzip")]
+                    EncodingFormat::Gzip => {
                         let reader_stream = encode_gzip(stream_reader, level);
-                        Ok(response_builder
-                            .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
+                        Ok::<Response, VetisError>(
+                            response_builder
+                                .body(HttpBody::stream(reader_stream.map_ok(Frame::data))),
+                        )
                     }
-                    "deflate" => {
+                    #[cfg(feature = "deflate")]
+                    EncodingFormat::Deflate => {
                         let reader_stream = encode_deflate(stream_reader, level);
                         Ok(response_builder
                             .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
                     }
-                    "br" => {
+                    #[cfg(feature = "brotli")]
+                    EncodingFormat::Brotli => {
                         let reader_stream = encode_brotli(stream_reader, level);
                         Ok(response_builder
                             .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
                     }
-                    "zstd" => {
+                    #[cfg(feature = "zstd")]
+                    EncodingFormat::Zstd => {
                         let reader_stream = encode_zstd(stream_reader, level);
                         Ok(response_builder
                             .body(HttpBody::stream(reader_stream.map_ok(Frame::data))))
                     }
-                    _ => Err(VetisError::hook("Invalid encoding")),
                 }?;
 
                 Ok((request, Some(new_response)))
             } else {
-                Ok((request, Some(Response::builder().empty())))
+                Ok((request, response))
             }
         };
         Box::pin(future)
     }
 }
 
+#[cfg(feature = "gzip")]
 fn encode_gzip(
     stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
     level: &CompressionLevel,
@@ -234,6 +245,7 @@ fn encode_gzip(
     ReaderStream::new(encoder)
 }
 
+#[cfg(feature = "deflate")]
 fn encode_deflate(
     stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
     level: &CompressionLevel,
@@ -250,6 +262,7 @@ fn encode_deflate(
     ReaderStream::new(encoder)
 }
 
+#[cfg(feature = "brotli")]
 fn encode_brotli(
     stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
     level: &CompressionLevel,
@@ -266,6 +279,7 @@ fn encode_brotli(
     ReaderStream::new(encoder)
 }
 
+#[cfg(feature = "zstd")]
 fn encode_zstd(
     stream_reader: StreamReader<BodyDataStream<HttpBody>, Bytes>,
     level: &CompressionLevel,

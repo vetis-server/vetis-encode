@@ -43,25 +43,36 @@ futures-util = { version = "0.3.32" }
 http = "1.6.0"
 http-body = "1.1.0"
 http-body-util = "0.1.5"
-hyper-body-utils = { version = "0.1.20", default-features = false }
+hyper-body-utils = { version = "0.1.21", default-features = false }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
+thiserror = "2.0.21"
 tokio-util = { version = "0.7.20" }
 typetag = "0.2.21"
 vetis = { path = "../vetis/vetis" }
 vetis-tokio = { path = "../vetis-tokio", optional = true }
 
 [dev-dependencies]
-caramelo = "0.1.5"
-deboa = { version = "0.1.5" }
-deboa-tokio = { version = "0.1.4", default-features = false, features = [
+caramelo = "0.1.6"
+deboa = { version = "0.1.8" }
+deboa-tokio = { version = "0.2.0", default-features = false, features = [
   "http2",
   "rust-tls",
   "default-rustls-provider",
   "default-rustls-verifier",
+  "brotli",
+  "gzip",
+  "deflate",
+  "zstd"
 ] }
-deboa-ws = { version = "0.1.0" }
+deboa-ws = { version = "0.2.0" }
 serde_yaml_ng = "0.10.0"
 tokio = { version = "1.54.1", default-features = false, features = ["macros"] }
+vetis-flash = { path = "../vetis-flash", features = [
+  "runtime-tokio",
+] }
+vetis-log = { path = "../vetis-log" }
+vetis-macros = { path = "../vetis-macros" }
+vetis-matchers = { path = "../vetis-matchers" }
 vetis-tokio = { path = "../vetis-tokio", features = ["rust-tls"] }
 
 # [patch.crates-io]

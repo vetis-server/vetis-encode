@@ -1,13 +1,18 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
-use std::fmt::Display;
+
+#[cfg(not(any(feature = "brotli", feature = "gzip", feature = "deflate", feature = "zstd")))]
+compile_error!(
+    "You must enable at least one of the following compression methods: brotli, gzip, deflate or zstd"
+);
 
 #[cfg(feature = "runtime-tokio")]
 use crate::tokio::EncodeHook;
-use compact_str::ToCompactString;
 use serde::{Deserialize, Serialize};
+use std::{fmt::Display, str::FromStr};
+use thiserror::Error;
 use vetis::{
-    Str, VetisHook, VetisResult,
+    VetisHook, VetisResult,
     errors::{ConfigError, VetisError},
     matcher::MatcherConfig,
 };
@@ -20,6 +25,7 @@ pub mod tokio;
 mod tests;
 
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
 /// Encoding formats supported by the encode hook.
 pub enum EncodingFormat {
     /// Gzip encoding format.
@@ -43,7 +49,38 @@ impl Display for EncodingFormat {
     }
 }
 
+impl FromStr for EncodingFormat {
+    type Err = EncodingError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "gzip" => Ok(EncodingFormat::Gzip),
+            "br" => Ok(EncodingFormat::Brotli),
+            "deflate" => Ok(EncodingFormat::Deflate),
+            "zstd" => Ok(EncodingFormat::Zstd),
+            _ => Err(EncodingError::new("Invalid encoding!")),
+        }
+    }
+}
+
+#[derive(Error, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// Encoding error
+pub struct EncodingError(String);
+
+impl EncodingError {
+    /// Construct an error from a message
+    pub fn new(message: &str) -> Self {
+        Self(message.to_string())
+    }
+}
+
+impl Display for EncodingError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Encoding format error: {}", self.0)
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
 /// Compression level for the encoding format.
 pub enum CompressionLevel {
     /// Default compression level.
@@ -52,6 +89,18 @@ pub enum CompressionLevel {
     Fastest,
     /// Best compression level.
     Best,
+}
+
+impl FromStr for CompressionLevel {
+    type Err = CompressionLevelError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "default" | "DEFAULT" => Ok(CompressionLevel::Default),
+            "fastest" | "FASTEST" => Ok(CompressionLevel::Fastest),
+            "best" | "BEST" => Ok(CompressionLevel::Best),
+            &_ => Err(CompressionLevelError(s.into())),
+        }
+    }
 }
 
 impl Display for CompressionLevel {
@@ -64,11 +113,27 @@ impl Display for CompressionLevel {
     }
 }
 
+/// InvalidAlpnError type is a custom error for invalid alpn code
+#[derive(Error, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CompressionLevelError(String);
+
+impl Display for CompressionLevelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Compression level error: {}", self.0)
+    }
+}
+
 /// Configuration for an encoding format.
-#[derive(Clone, Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FormatConfig {
-    format: Str,
+    format: EncodingFormat,
     level: Option<CompressionLevel>,
+}
+
+impl Display for FormatConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "format: {}, level: {:?}", self.format, self.level)
+    }
 }
 
 impl FormatConfig {
@@ -84,14 +149,9 @@ impl FormatConfig {
     /// * `Self` - The new `FormatConfig`.
     pub fn new<S>(format: S, level: Option<CompressionLevel>) -> Self
     where
-        S: AsRef<str>,
+        S: Into<EncodingFormat>,
     {
-        FormatConfig {
-            format: format
-                .as_ref()
-                .to_compact_string(),
-            level,
-        }
+        FormatConfig { format: format.into(), level }
     }
 
     /// Returns the encoding format.
@@ -99,7 +159,7 @@ impl FormatConfig {
     /// # Returns
     ///
     /// * `&Str` - The encoding format.
-    pub fn format(&self) -> &Str {
+    pub fn format(&self) -> &EncodingFormat {
         &self.format
     }
 
@@ -163,15 +223,10 @@ impl HookConfigBuilder {
     /// * `Self` - The builder.
     pub fn add_format<S>(mut self, format: S, level: Option<CompressionLevel>) -> Self
     where
-        S: AsRef<str>,
+        S: Into<EncodingFormat>,
     {
         self.formats
-            .push(FormatConfig {
-                format: format
-                    .as_ref()
-                    .to_compact_string(),
-                level,
-            });
+            .push(FormatConfig { format: format.into(), level });
         self
     }
 
@@ -180,14 +235,23 @@ impl HookConfigBuilder {
     /// # Returns
     ///
     /// * `VetisResult<ProxyHookConfig>` - The `ProxyHookConfig` with the configured settings.
-    pub fn build(self) -> VetisResult<HookConfig> {
+    pub fn build(self) -> VetisResult<EncodeHookConfig> {
         if self.minimum_size == 0 {
             return Err(VetisError::config(ConfigError::hook(
                 "minimum_size must be greater than 0",
             )));
         }
 
-        Ok(HookConfig {
+        if self
+            .formats
+            .is_empty()
+        {
+            return Err(VetisError::config(ConfigError::hook(
+                "You must specifiy at least one encoding format!",
+            )));
+        }
+
+        Ok(EncodeHookConfig {
             matcher: self.matcher,
             formats: self.formats,
             minimum_size: self.minimum_size,
@@ -197,14 +261,14 @@ impl HookConfigBuilder {
 
 /// Configuration for a proxy path.
 #[derive(Clone, Serialize, Deserialize, Debug)]
-pub struct HookConfig {
+pub struct EncodeHookConfig {
     matcher: Option<Box<dyn MatcherConfig>>,
     formats: Vec<FormatConfig>,
     minimum_size: usize,
 }
 
 #[typetag::serde(name = "encode")]
-impl vetis::hook::HookConfig for HookConfig {
+impl vetis::hook::HookConfig for EncodeHookConfig {
     fn matcher(&self) -> Option<&dyn MatcherConfig> {
         self.matcher
             .as_ref()
@@ -220,7 +284,7 @@ impl vetis::hook::HookConfig for HookConfig {
     }
 }
 
-impl HookConfig {
+impl EncodeHookConfig {
     /// Creates a new `HookConfigBuilder` with default settings.
     ///
     /// # Returns
