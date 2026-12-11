@@ -20,12 +20,7 @@ fn test_hook_config_builder() -> TestResult<()> {
         .add_format(EncodingFormat::Gzip, Some(CompressionLevel::Default))
         .minimum_size(512)
         .build()?;
-    expect(
-        hook_config
-            .formats()
-            .clone(),
-    )
-    .to_have(item(format_config));
+    expect(hook_config.formats().clone()).to_have(item(format_config));
     expect(hook_config.minimum_size()).to_be(and!(gt(0), eq(512)));
     Ok(())
 }
@@ -47,15 +42,8 @@ fn test_hook_mutate_formats_config() -> TestResult<()> {
         .add_format(EncodingFormat::Gzip, Some(CompressionLevel::Default))
         .minimum_size(512)
         .build()?;
-    hook_config
-        .formats_mut()
-        .clear();
-    expect(
-        hook_config
-            .formats()
-            .len(),
-    )
-    .to_be(eq(0));
+    hook_config.formats_mut().clear();
+    expect(hook_config.formats().len()).to_be(eq(0));
     Ok(())
 }
 
@@ -66,29 +54,17 @@ fn test_minimum_size_config_fail() -> TestResult<()> {
         .minimum_size(0)
         .build();
     expect(config.is_err()).to_be(truthy());
-    expect(
-        config
-            .err()
-            .unwrap()
-            .to_string(),
-    )
-    .to_be(eq("Configuration error: Invalid hook config: minimum_size must be greater than 0"));
+    expect(config.err().unwrap().to_string()).to_be(eq(
+        "Configuration error: Invalid hook config: minimum_size must be greater than 0",
+    ));
     Ok(())
 }
 
 #[test]
 fn test_missing_format_config_fail() -> TestResult<()> {
-    let config = EncodeHookConfig::builder()
-        .minimum_size(512)
-        .build();
+    let config = EncodeHookConfig::builder().minimum_size(512).build();
     expect(config.is_err()).to_be(truthy());
-    expect(
-        config
-            .err()
-            .unwrap()
-            .to_string(),
-    )
-    .to_be(eq(
+    expect(config.err().unwrap().to_string()).to_be(eq(
         "Configuration error: Invalid hook config: You must specifiy at least one encoding format!",
     ));
     Ok(())

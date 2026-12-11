@@ -47,7 +47,10 @@ impl EncodeHook {
     ///
     /// * `EncodeHook` - The encode hook
     pub fn new(config: EncodeHookConfig) -> EncodeHook {
-        EncodeHook { matcher: None, config }
+        EncodeHook {
+            matcher: None,
+            config,
+        }
     }
 
     /// Return reference to the hook configuration
@@ -74,7 +77,11 @@ impl Hook for EncodeHook {
     }
 
     fn has_matches(&self, context: &Context) -> bool {
-        if let Some(matcher) = &self.matcher { matcher.is_match(context) } else { true }
+        if let Some(matcher) = &self.matcher {
+            matcher.is_match(context)
+        } else {
+            true
+        }
     }
 
     fn phase(&self) -> HookPhase {
@@ -82,8 +89,7 @@ impl Hook for EncodeHook {
     }
 
     fn matcher_mut(&mut self) -> Option<&mut Box<dyn Matcher>> {
-        self.matcher
-            .as_mut()
+        self.matcher.as_mut()
     }
 
     fn handle<'a>(
@@ -100,11 +106,7 @@ impl Hook for EncodeHook {
                 {
                     if let Ok(content_length) = content_length.to_str() {
                         if let Ok(content_length) = content_length.parse::<usize>() {
-                            if content_length
-                                < self
-                                    .config
-                                    .minimum_size()
-                            {
+                            if content_length < self.config.minimum_size() {
                                 return Ok((request, response));
                             }
                         }
@@ -115,18 +117,12 @@ impl Hook for EncodeHook {
             let content_encoding = request
                 .headers()
                 .get(CONTENT_ENCODING)
-                .map(|v| {
-                    v.to_str()
-                        .unwrap_or_default()
-                });
+                .map(|v| v.to_str().unwrap_or_default());
 
             let cache_control = request
                 .headers()
                 .get(CACHE_CONTROL)
-                .map(|v| {
-                    v.to_str()
-                        .unwrap_or_default()
-                });
+                .map(|v| v.to_str().unwrap_or_default());
 
             if let Some(_) = content_encoding
                 && let Some(cache_control) = cache_control
@@ -135,24 +131,16 @@ impl Hook for EncodeHook {
                 return Ok((request, response));
             }
 
-            if !request
-                .headers()
-                .contains_key(ACCEPT_ENCODING)
-            {
+            if !request.headers().contains_key(ACCEPT_ENCODING) {
                 return Ok((request, response));
             }
 
             let accept_encoding = request
                 .headers()
                 .get(ACCEPT_ENCODING)
-                .map(|v| {
-                    v.to_str()
-                        .unwrap_or_default()
-                });
+                .map(|v| v.to_str().unwrap_or_default());
 
-            let accept_encoding = accept_encoding
-                .map(|v| v.to_lowercase())
-                .unwrap();
+            let accept_encoding = accept_encoding.map(|v| v.to_lowercase()).unwrap();
 
             if accept_encoding.contains("identity") {
                 return Ok((request, response));

@@ -1,7 +1,12 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 
-#[cfg(not(any(feature = "brotli", feature = "gzip", feature = "deflate", feature = "zstd")))]
+#[cfg(not(any(
+    feature = "brotli",
+    feature = "gzip",
+    feature = "deflate",
+    feature = "zstd"
+)))]
 compile_error!(
     "You must enable at least one of the following compression methods: brotli, gzip, deflate or zstd"
 );
@@ -151,7 +156,10 @@ impl FormatConfig {
     where
         S: Into<EncodingFormat>,
     {
-        FormatConfig { format: format.into(), level }
+        FormatConfig {
+            format: format.into(),
+            level,
+        }
     }
 
     /// Returns the encoding format.
@@ -225,8 +233,10 @@ impl HookConfigBuilder {
     where
         S: Into<EncodingFormat>,
     {
-        self.formats
-            .push(FormatConfig { format: format.into(), level });
+        self.formats.push(FormatConfig {
+            format: format.into(),
+            level,
+        });
         self
     }
 
@@ -242,10 +252,7 @@ impl HookConfigBuilder {
             )));
         }
 
-        if self
-            .formats
-            .is_empty()
-        {
+        if self.formats.is_empty() {
             return Err(VetisError::config(ConfigError::hook(
                 "You must specifiy at least one encoding format!",
             )));
@@ -270,9 +277,7 @@ pub struct EncodeHookConfig {
 #[typetag::serde(name = "encode")]
 impl vetis::hook::HookConfig for EncodeHookConfig {
     fn matcher(&self) -> Option<&dyn MatcherConfig> {
-        self.matcher
-            .as_ref()
-            .map(|m| m.as_ref())
+        self.matcher.as_ref().map(|m| m.as_ref())
     }
 
     fn boxed_clone(&self) -> Box<dyn vetis::hook::HookConfig> {
@@ -291,7 +296,11 @@ impl EncodeHookConfig {
     ///
     /// * `HookConfigBuilder` - The builder.
     pub fn builder() -> HookConfigBuilder {
-        HookConfigBuilder { matcher: None, formats: Vec::new(), minimum_size: 0 }
+        HookConfigBuilder {
+            matcher: None,
+            formats: Vec::new(),
+            minimum_size: 0,
+        }
     }
 
     /// Returns formats of encode hook.
