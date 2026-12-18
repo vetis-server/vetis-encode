@@ -51,7 +51,7 @@ let config = EncodeHookConfig::builder()
 - **formats**: Allow provide a list of encoding formats and their compression levels, currently gzip, brotli, deflated and zstd are supported
 - **minimum_size**: A minimum content size to be compressed, specified in bytes
 
-### Runtime Features
+### Feature Flags
 
 Choose the appropriate runtime feature for your project:
 
