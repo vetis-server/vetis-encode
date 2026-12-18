@@ -143,15 +143,6 @@ impl Display for FormatConfig {
 
 impl FormatConfig {
     /// Creates a new `FormatConfig` with the specified format and compression level.
-    ///
-    /// # Arguments
-    ///
-    /// * `format` - The encoding format (e.g., "gzip", "brotli").
-    /// * `level` - The compression level for the encoding format.
-    ///
-    /// # Returns
-    ///
-    /// * `Self` - The new `FormatConfig`.
     pub fn new<S>(format: S, level: Option<CompressionLevel>) -> Self
     where
         S: Into<EncodingFormat>,
@@ -163,19 +154,11 @@ impl FormatConfig {
     }
 
     /// Returns the encoding format.
-    ///
-    /// # Returns
-    ///
-    /// * `&Str` - The encoding format.
     pub fn format(&self) -> &EncodingFormat {
         &self.format
     }
 
     /// Returns the compression level for the encoding format.
-    ///
-    /// # Returns
-    ///
-    /// * `Option<&CompressionLevel>` - The compression level for the encoding format.
     pub fn level(&self) -> Option<&CompressionLevel> {
         self.level.as_ref()
     }
@@ -190,14 +173,6 @@ pub struct HookConfigBuilder {
 
 impl HookConfigBuilder {
     /// Allow set a matcher
-    ///
-    /// # Arguments
-    ///
-    /// * `matcher` - A matcher configuration to be used in the hook.
-    ///
-    /// # Returns
-    ///
-    /// * `Self` - The builder.
     pub fn matcher<M>(mut self, matcher: M) -> Self
     where
         M: MatcherConfig + 'static,
@@ -207,28 +182,12 @@ impl HookConfigBuilder {
     }
 
     /// Allow set the target of the encode hook.
-    ///
-    /// # Arguments
-    ///
-    /// * `minimum_size` - The minimum size of the request body to be encoded.
-    ///
-    /// # Returns
-    ///
-    /// * `Self` - The builder.
     pub fn minimum_size(mut self, minimum_size: usize) -> Self {
         self.minimum_size = minimum_size;
         self
     }
 
     /// Allow set the formats of the encode hook.
-    ///
-    /// # Arguments
-    ///
-    /// * `formats` - The formats of the request body to be encoded.
-    ///
-    /// # Returns
-    ///
-    /// * `Self` - The builder.
     pub fn add_format<S>(mut self, format: S, level: Option<CompressionLevel>) -> Self
     where
         S: Into<EncodingFormat>,
@@ -241,10 +200,6 @@ impl HookConfigBuilder {
     }
 
     /// Build the `ProxyHookConfig` with the configured settings.
-    ///
-    /// # Returns
-    ///
-    /// * `VetisResult<ProxyHookConfig>` - The `ProxyHookConfig` with the configured settings.
     pub fn build(self) -> VetisResult<EncodeHookConfig> {
         if self.minimum_size == 0 {
             return Err(VetisError::config(ConfigError::hook(
@@ -291,10 +246,6 @@ impl vetis::hook::HookConfig for EncodeHookConfig {
 
 impl EncodeHookConfig {
     /// Creates a new `HookConfigBuilder` with default settings.
-    ///
-    /// # Returns
-    ///
-    /// * `HookConfigBuilder` - The builder.
     pub fn builder() -> HookConfigBuilder {
         HookConfigBuilder {
             matcher: None,
@@ -304,37 +255,21 @@ impl EncodeHookConfig {
     }
 
     /// Returns formats of encode hook.
-    ///
-    /// # Returns
-    ///
-    /// * `&Vec<FormatConfig>` - The formats of encode hook.
     pub fn formats(&self) -> &Vec<FormatConfig> {
         &self.formats
     }
 
     /// Returns mutable reference to the formats of encode hook.
-    ///
-    /// # Returns
-    ///
-    /// * `&mut Vec<FormatConfig>` - The formats of encode hook.
     pub fn formats_mut(&mut self) -> &mut Vec<FormatConfig> {
         &mut self.formats
     }
 
     /// Returns minimum size of encode hook.
-    ///
-    /// # Returns
-    ///
-    /// * `&usize` - The minimum size of encode hook.
     pub fn minimum_size(&self) -> usize {
         self.minimum_size
     }
 
     /// Returns mutable reference to the minimum size of encode hook.
-    ///
-    /// # Returns
-    ///
-    /// * `&mut usize` - The minimum size of encode hook.
     pub fn minimum_size_mut(&mut self) -> &mut usize {
         &mut self.minimum_size
     }

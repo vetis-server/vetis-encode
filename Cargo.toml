@@ -9,7 +9,7 @@ readme = "README.md"
 license = "MIT OR Apache-2.0"
 keywords = ["http", "hooks", "encoding", "vetis"]
 publish = true
-rust-version = "1.86.0"
+rust-version = "1.90.0"
 
 [package.metadata.cargo-machete]
 ignored = ["compact_str", "serde", "typetag"]
@@ -22,7 +22,7 @@ runtime-tokio = [
   "deboa-tokio/default-rustls-verifier",
   "vetis-tokio/rust-tls",
   "async-compression/tokio",
-  "tokio-util/io"
+  "tokio-util/io",
 ]
 
 zstd = ["async-compression/zstd"]
@@ -42,18 +42,18 @@ futures-util = { version = "0.3.32" }
 http = "1.6.0"
 http-body = "1.1.0"
 http-body-util = "0.1.5"
-hyper-body-utils = { version = "0.1.21", default-features = false }
+hyper-body-utils = { version = "0.1.22", default-features = false }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
 thiserror = "2.0.21"
 tokio-util = { version = "0.7.20" }
 typetag = "0.2.21"
-vetis = { path = "../vetis/vetis" }
+vetis = { version = "0.1.7" }
 vetis-tokio = { path = "../vetis-tokio", optional = true }
 
 [dev-dependencies]
-caramelo = "0.1.6"
-deboa = { version = "0.1.8" }
-deboa-tokio = { version = "0.2.0", default-features = false, features = [
+caramelo = "0.1.7"
+deboa = { version = "0.1.9" }
+deboa-tokio = { version = "0.2.1-beta.1", default-features = false, features = [
   "http2",
   "rust-tls",
   "default-rustls-provider",
@@ -61,14 +61,12 @@ deboa-tokio = { version = "0.2.0", default-features = false, features = [
   "brotli",
   "gzip",
   "deflate",
-  "zstd"
+  "zstd",
 ] }
-deboa-ws = { version = "0.2.0" }
+deboa-ws = { version = "0.2.1" }
 serde_yaml_ng = "0.10.0"
 tokio = { version = "1.54.1", default-features = false, features = ["macros"] }
-vetis-flash = { path = "../vetis-flash", features = [
-  "runtime-tokio",
-] }
+vetis-flash = { path = "../vetis-flash", features = ["runtime-tokio"] }
 vetis-log = { path = "../vetis-log" }
 vetis-macros = { path = "../vetis-macros" }
 vetis-matchers = { path = "../vetis-matchers" }

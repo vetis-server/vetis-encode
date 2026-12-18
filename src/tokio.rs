@@ -38,14 +38,6 @@ unsafe impl Sync for EncodeHook {}
 
 impl EncodeHook {
     /// Create a new encode hook with provided configuration
-    ///
-    /// # Arguments
-    ///
-    /// * `config` - The encode hook configuration
-    ///
-    /// # Returns
-    ///
-    /// * `EncodeHook` - The encode hook
     pub fn new(config: EncodeHookConfig) -> EncodeHook {
         EncodeHook {
             matcher: None,
