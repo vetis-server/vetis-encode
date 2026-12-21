@@ -2854,7 +2854,7 @@ dependencies = [
 
 [[package]]
 name = "vetis-encode"
-version = "0.1.0-dev.1"
+version = "0.1.0-dev.2"
 dependencies = [
  "async-compression",
  "caramelo",
