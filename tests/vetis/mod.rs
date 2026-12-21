@@ -60,9 +60,16 @@ mod tokio {
                 response.headers().get(CONTENT_ENCODING),
                 Some(HeaderValue::from_str("br")?).as_ref()
             );
+
+            #[cfg(target_family = "unix")]
             assert_eq!(
                 response.text().await?,
                 "<html>\n\n<head>\n    <title>\n         Vetis! \n    </title>\n</head>\n\n<body>\n\n</body>\n\n</html>\n"
+            );
+            #[cfg(target_os = "windows")]
+            assert_eq!(
+                response.text().await?,
+                "<html>\r\n\r\n<head>\r\n    <title>\r\n         Vetis! \r\n    </title>\r\n</head>\r\n\r\n<body>\r\n\r\n</body>\r\n\r\n</html>\r\n"
             );
 
             server.stop().await?;
