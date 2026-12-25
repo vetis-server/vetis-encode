@@ -35,7 +35,7 @@ lzma = ["async-compression/lzma"]
 zlib = ["async-compression/zlib"]
 
 [dependencies]
-async-compression = { version = "0.4.54", optional = true, default-features = false }
+async-compression = { version = "0.4.55", optional = true, default-features = false }
 cel = "0.16.0"
 compact_str = "0.10.0"
 futures-util = { version = "0.3.32" }
@@ -44,7 +44,7 @@ http-body = "1.1.0"
 http-body-util = "0.1.5"
 hyper-body-utils = { version = "0.1.22", default-features = false }
 serde = { version = "1.0.230", features = ["derive", "rc"] }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 tokio-util = { version = "0.7.20" }
 typetag = "0.2.21"
 vetis = { version = "0.1.8" }
